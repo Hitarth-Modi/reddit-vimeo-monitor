@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Historical/manual research exports
+*.csv
+*_research_*.json
+*_search_*.json
+*_output_*.json
+*_on_reddit_*.json
+reddit_vimeo_*.json
