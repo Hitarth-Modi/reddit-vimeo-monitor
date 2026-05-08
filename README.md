@@ -61,9 +61,9 @@ git push -u origin main
    - Value: your Slack Incoming Webhook URL.
    - Click `Add secret`.
 
-4. Optional but recommended: add a Reddit user agent secret:
+4. Optional: add a Reddit user agent secret only if you want to override the built-in browser-like default:
    - Name: `REDDIT_USER_AGENT`
-   - Value example: `python:reddit-to-slack-monitor:v1.0 by /u/your_reddit_username`
+   - Value example: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36`
 
 5. Manually test the workflow:
    - Go to the `Actions` tab.

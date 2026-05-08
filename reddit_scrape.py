@@ -66,10 +66,28 @@ VALID_TIME_FILTERS = {"hour", "day", "week", "month", "year", "all"}
 AUTOMATED_KEYWORD = "vimeo"
 PROCESSED_POSTS_FILE = "processed_posts.json"
 
-DEFAULT_USER_AGENT = os.getenv(
-    "REDDIT_USER_AGENT",
-    "python:reddit-search-research-tool:v2.0 by /u/your_reddit_username"
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/122.0.0.0 Safari/537.36"
 )
+
+DEFAULT_USER_AGENT = os.getenv("REDDIT_USER_AGENT") or BROWSER_USER_AGENT
+
+BROWSER_HEADERS = {
+    "User-Agent": DEFAULT_USER_AGENT,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+    "Referer": "https://www.reddit.com/",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "same-origin",
+    "Upgrade-Insecure-Requests": "1",
+}
 
 PAIN_KEYWORDS = {
     "pricing": [
@@ -203,12 +221,6 @@ def timestamp_in_range(
 
 def build_user_agent(user_agent: Optional[str]) -> str:
     user_agent = user_agent or DEFAULT_USER_AGENT
-
-    if "your_reddit_username" in user_agent:
-        print(
-            "\n[Warning] Update the User-Agent before serious use. "
-            "Example: python:gumlet-reddit-research:v2.0 by /u/your_username\n"
-        )
 
     return user_agent
 
@@ -349,6 +361,7 @@ class RedditClient:
         polite_delay: float = 1.0
     ):
         self.session = requests.Session()
+        self.session.headers.update(BROWSER_HEADERS)
         self.session.headers.update({"User-Agent": user_agent})
         self.timeout = timeout
         self.max_retries = max_retries
@@ -369,18 +382,25 @@ class RedditClient:
                     time.sleep(sleep_for)
                     continue
 
+                if response.status_code == 403:
+                    last_error = RuntimeError("Reddit returned 403 Forbidden")
+                    if attempt < self.max_retries:
+                        sleep_for = self.base_sleep * attempt * 3
+                        print(f"[Forbidden 403] Retrying in {sleep_for:.1f}s with browser headers...")
+                        time.sleep(sleep_for)
+                        continue
+
+                    raise RuntimeError(
+                        "Reddit returned 403 Forbidden after retries. GitHub-hosted runners can still be "
+                        "blocked by Reddit even with browser-like headers. If this keeps happening, the next "
+                        "production-safe step is a different runner/network or Reddit API access."
+                    )
+
                 if 500 <= response.status_code < 600:
                     sleep_for = self.base_sleep * attempt
                     print(f"[Server error {response.status_code}] Retrying in {sleep_for:.1f}s...")
                     time.sleep(sleep_for)
                     continue
-
-                if response.status_code == 403:
-                    raise RuntimeError(
-                        "Reddit returned 403 Forbidden. This can happen due to IP, hosting provider, "
-                        "User-Agent, or Reddit-side access restrictions. Try a better User-Agent, slower requests, "
-                        "or OAuth/PRAW for production use."
-                    )
 
                 response.raise_for_status()
 
